@@ -1,0 +1,176 @@
+module RSpec
+  module FlakeClassifier
+    VERSION: String
+
+    def self.configuration: () -> Configuration
+    def self.configure: (?untyped rspec_config) { (Configuration) -> void } -> Configuration
+    def self.signature_for: (Exception exception) -> Signature
+    def self.store: () -> Store::JSONLStore
+    def self.classify: (?untyped input, **untyped attributes) -> Classify::Result
+    def self.investigate: (String example_id, ?seed: Integer?, ?prior_examples: Array[String], ?runner: untyped) -> Rerun::Investigation
+    def self.sensitivity: (String example_id, ?factors: Array[Symbol], ?seed: Integer?, ?runner: untyped) -> Sensitivity::Result
+
+    class Configuration
+      attr_accessor store: String
+      attr_accessor auto_rerun: bool | Hash[Symbol, untyped]
+      attr_accessor deflaker: bool
+      attr_accessor rspec_command: Array[String]?
+      attr_accessor same_order_runs: Integer
+      attr_accessor skip_known_flakes: bool
+      attr_accessor coverage_provider: untyped
+      attr_accessor changed_lines_provider: untyped
+      attr_accessor probe_provider: untyped
+      attr_accessor run_sensitivity: bool
+      attr_accessor sensitivity_factors: Array[Symbol]
+
+      def initialize: () -> void
+      def auto_rerun_attempts: () -> Integer
+      def store_path: () -> String
+    end
+
+    class Signature
+      attr_reader message: String
+      attr_reader backtrace: Array[String]
+      attr_reader normalized: String
+      attr_reader digest: String
+
+      def self.from_exception: (Exception exception) -> Signature
+      def initialize: (message: String, ?backtrace: Array[String]) -> void
+      def to_h: () -> Hash[String, untyped]
+    end
+
+    class Deflaker
+      def suspect?: (coverage: untyped, ?changed_lines: untyped, ?base: String) -> Deflaker::Result
+      def git_changed_lines: (?String base) -> Hash[String, Array[Integer]]
+      def parse_diff: (String diff) -> Hash[String, Array[Integer]]
+
+      Result: singleton(::Struct)
+    end
+
+    class Sensitivity
+      def initialize: (runner: untyped) -> void
+      def analyze: (String example_id, ?factors: Array[Symbol], ?seed: Integer?) -> Sensitivity::Result
+
+      Result: singleton(::Struct)
+    end
+
+    class CoverageSnapshot
+      def self.capture: () -> CoverageSnapshot
+      def self.null: () -> CoverageSnapshot
+      def initialize: (Hash[String, untyped] data) -> void
+      def delta: () -> Hash[String, Array[Integer]]
+    end
+
+    class ProbeEvidence
+      def initialize: (?provider: untyped) -> void
+      def collect: (untyped example) -> Hash[Symbol, untyped]
+    end
+
+    class ExampleHistory
+      def initialize: () -> void
+      def prior_examples: () -> Array[String]
+      def record: (untyped example) -> void
+      def clear: () -> void
+    end
+
+    class Features
+      def extract: (?file: String?, ?source: String?, ?duration: Float?, ?metadata: Hash[Symbol, untyped]) -> Hash[String, untyped]
+    end
+
+    class Predictor
+      attr_reader weights: Hash[String, Float]
+
+      def self.train: (Array[Hash[String | Symbol, untyped]] examples) -> Predictor
+      def self.load: (String path) -> Predictor
+      def initialize: (?weights: Hash[String | Symbol, untyped]) -> void
+      def score: (Hash[String | Symbol, untyped] features) -> Float
+      def rank: (Array[Hash[String | Symbol, untyped]] feature_sets) -> Array[Hash[String, untyped]]
+      def to_h: () -> Hash[String, Hash[String, Float]]
+    end
+
+    class Evaluation
+      def classification: (predictions: Array[Hash[String | Symbol, untyped]], ground_truth: Array[Hash[String | Symbol, untyped]]) -> Hash[String, untyped]
+      def deflaker: (records: Array[Hash[String | Symbol, untyped]]) -> Hash[String, untyped]
+      def signatures: (records: Array[Hash[String | Symbol, untyped]]) -> Hash[String, untyped]
+      def idflakies: (records: Array[Hash[String | Symbol, untyped]]) -> Hash[String, untyped]
+    end
+
+    module Integrations
+      def self.coverage_for: (untyped example) -> untyped
+      def self.probe_for: (untyped example) -> untyped
+      def self.tag_ci_execution: (example: untyped, signature: Signature, classification: untyped) -> void
+    end
+
+    class Formatter
+      def initialize: (untyped output) -> void
+      def example_failed: (untyped notification) -> void
+      def dump_summary: (untyped notification) -> void
+    end
+
+    class JUnitFormatter
+      def initialize: (untyped output) -> void
+      def example_passed: (untyped notification) -> void
+      def example_failed: (untyped notification) -> void
+      def dump_summary: (untyped notification) -> void
+    end
+
+    module Store
+      class JSONLStore
+        attr_reader path: String
+
+        def initialize: (String path) -> void
+        def record: (Signature signature, ?classification: untyped, ?metadata: Hash[Symbol, untyped]) -> Hash[String, untyped]
+        def update_classification: (String digest, classification: untyped, ?metadata: Hash[Symbol, untyped]) -> Hash[String, untyped]?
+        def find: (String digest) -> Hash[String, untyped]?
+        def known_flake?: (String digest) -> bool
+        def all: () -> Hash[String, Hash[String, untyped]]
+        def entries: () -> Array[Hash[String, untyped]]
+      end
+    end
+
+    module Classify
+      Label: singleton(::Struct)
+
+      class Result
+        attr_reader status: String
+        attr_reader labels: Array[untyped]
+        attr_reader evidence: Array[String]
+
+        def initialize: (status: String, labels: Array[untyped], ?evidence: Array[String]) -> void
+        def primary_label: () -> untyped
+        def flaky?: () -> bool
+        def to_h: () -> Hash[String, untyped]
+      end
+    end
+
+    module Rerun
+      Result: singleton(::Struct)
+
+      class BisectDependencySearch
+        def initialize: (runner: untyped) -> void
+        def find: (String example_id, Array[String] prior_examples, ?seed: Integer?) -> Array[String]?
+      end
+
+      class Investigation
+        attr_reader example_id: String
+        attr_reader status: String
+        attr_reader order_type: String?
+        attr_reader runs: Array[untyped]
+        attr_reader dependency_examples: Array[String]
+        attr_reader dependency_role: String?
+
+        def flaky?: () -> bool
+        def true_failure?: () -> bool
+        def labels: () -> Array[String]
+        def to_h: () -> Hash[String, untyped]
+      end
+    end
+  end
+end
+
+module Rspec
+  module Flake
+    module Classifier
+    end
+  end
+end
