@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reference Guide | rspec-flake-classifier</title>
+  <meta name="description" content="Detect, record, and classify flaky RSpec failures with normalized signatures, isolated reruns, and CI-friendly reports.">
+  <link rel="icon" href="../gem.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header>
+  <nav aria-label="Project">
+    <a class="brand" href="../"><img src="../gem.svg" width="36" height="36" alt="">rspec-flake-classifier</a>
+    <a href="https://github.com/ydah/rspec-flake-classifier">GitHub <span aria-hidden="true">↗</span></a>
+  </nav>
+</header>
+<main class="manual">
+  <aside><details open><summary>On this page</summary>
+<a href="#usage">Usage</a>
+<a class="sub" href="#usage-1">Features</a>
+<a class="sub" href="#usage-2">Configuration</a>
+<a class="sub" href="#usage-3">rspec-covers and rspec-hermetic</a>
+<a class="sub" href="#usage-4">CI output</a>
+<a class="sub" href="#usage-5">Buildkite</a>
+<a class="sub" href="#usage-6">CircleCI</a>
+<a class="sub" href="#usage-7">CLI</a>
+<a class="sub" href="#usage-8">Labels</a>
+</details></aside>
+  <article>
+    <h1>Reference Guide</h1>
+    <p>Examples and options from the <a href="https://github.com/ydah/rspec-flake-classifier#readme">rspec-flake-classifier README on main</a>. Check the <a href="https://rubygems.org/gems/rspec-flake-classifier">published version</a> for release availability.</p>
+<h2 id="usage">Usage</h2>
+<p>Configure it from <code>spec/spec_helper.rb</code> or <code>spec/rails_helper.rb</code>:</p>
+<pre><code class="language-ruby">require &quot;rspec/flake/classifier&quot;
+
+RSpec.configure do |config|
+  RSpec::FlakeClassifier.configure(config) do |flake|
+    flake.store = &quot;.rspec_flake_store&quot;
+    flake.auto_rerun = false
+    flake.deflaker = true
+    flake.run_sensitivity = false
+  end
+end
+</code></pre>
+<p>Run your suite normally:</p>
+<pre><code class="language-bash">bundle exec rspec
+</code></pre>
+<p>Failure records are written to <code>.rspec_flake_store/failures.jsonl</code>. Each record
+contains a normalized signature digest, occurrence counts, labels, example IDs,
+and evidence metadata.</p>
+<h3 id="usage-1">Features</h3>
+<ul>
+<li>Append-only JSONL failure signature store</li>
+<li>iDFlakies-style rerun protocol for same-order, isolated, OD, and NOD checks</li>
+<li>Luo taxonomy cause labels such as <code>network</code>, <code>time</code>, <code>io</code>, <code>resource_leak</code>,
+<code>async_wait</code>, <code>randomness</code>, and <code>test_order_dependency</code></li>
+<li>DeFlaker-style coverage and git diff suspicion signal</li>
+<li>Runtime integration with <code>rspec-covers</code> and <code>rspec-hermetic</code></li>
+<li>JSON and JUnit formatters for CI ingestion</li>
+<li>Buildkite Ruby test collector tags when the collector is active</li>
+<li>Lightweight feature extraction, prediction, training, and evaluation commands</li>
+</ul>
+<h3 id="usage-2">Configuration</h3>
+<p>Common options:</p>
+<pre><code class="language-ruby">RSpec::FlakeClassifier.configure(config) do |flake|
+  flake.store = &quot;.rspec_flake_store&quot;
+  flake.auto_rerun = { failures: 3 }
+  flake.rspec_command = [&quot;bundle&quot;, &quot;exec&quot;, &quot;rspec&quot;]
+  flake.deflaker = true
+  flake.changed_lines_provider = -&gt; { { &quot;app/user.rb&quot; =&gt; [10, 11] } }
+  flake.coverage_provider = -&gt;(example) { example.metadata[:covered_lines] }
+  flake.probe_provider = -&gt;(_example) { { files: [&quot;tmp/cache&quot;] } }
+  flake.skip_known_flakes = false
+  flake.run_sensitivity = false
+  flake.sensitivity_factors = %i[time randomness network]
+end
+</code></pre>
+<p><code>auto_rerun</code> starts isolated subprocess reruns for failed examples. Keep it off
+unless you are comfortable with the extra runtime cost in CI.</p>
+<h3 id="usage-3">rspec-covers and rspec-hermetic</h3>
+<p>When all three gems are enabled, configure <code>rspec-covers</code> and <code>rspec-hermetic</code>
+before <code>rspec-flake-classifier</code>. That lets the classifier observe their
+after-example records from its outer RSpec hook.</p>
+<pre><code class="language-ruby">require &quot;rspec/covers&quot;
+require &quot;rspec/hermetic&quot;
+require &quot;rspec/flake/classifier&quot;
+
+RSpec.configure do |config|
+  RSpec::Covers.configure(config) do |covers|
+    covers.root = Dir.pwd
+    covers.production_paths = %w[app lib]
+    covers.risky = :report
+  end
+
+  RSpec::Hermetic.configure(config) do |hermetic|
+    hermetic.root_path = Dir.pwd
+    hermetic.probes = %i[filesystem resources]
+    hermetic.on_pollution = :report
+  end
+
+  RSpec::FlakeClassifier.configure(config) do |flake|
+    flake.store = &quot;.rspec_flake_store&quot;
+    flake.deflaker = true
+  end
+end
+</code></pre>
+<p>The classifier reads executed locations from <code>RSpec::Covers.reporter.results</code>
+and filesystem or resource changes from <code>RSpec::Hermetic.runner.records</code>. It also
+accepts compatible third-party adapters and explicit metadata such as
+<code>:flake_classifier_coverage</code>, <code>:flake_classifier_files</code>,
+<code>:flake_classifier_resources</code>, and <code>:flake_classifier_sockets</code>.</p>
+<h3 id="usage-4">CI output</h3>
+<p>Require the formatter explicitly when you want machine-readable output:</p>
+<pre><code class="language-bash">bundle exec rspec \
+  --require rspec/flake/classifier/formatter \
+  --format progress \
+  --format RSpec::FlakeClassifier::Formatter \
+  --out tmp/rspec-flakes.json
+</code></pre>
+<p>For JUnit XML:</p>
+<pre><code class="language-bash">bundle exec rspec \
+  --require rspec/flake/classifier/formatter \
+  --format progress \
+  --format RSpec::FlakeClassifier::JUnitFormatter \
+  --out test-results/rspec/rspec.xml
+</code></pre>
+<p>The JUnit formatter adds <code>flaky</code>, <code>flaky_labels</code>, <code>flake_signature</code>,
+<code>buildkite.*</code>, and <code>circleci.*</code> metadata.</p>
+<h3 id="usage-5">Buildkite</h3>
+<p>Use the official Buildkite Ruby test collector as usual:</p>
+<pre><code class="language-ruby">require &quot;buildkite/test_collector&quot;
+
+Buildkite::TestCollector.configure(hook: :rspec)
+</code></pre>
+<p>When the collector is active, <code>rspec-flake-classifier</code> tags failed executions
+with:</p>
+<ul>
+<li><code>rspec_flake_classifier.flaky</code></li>
+<li><code>rspec_flake_classifier.labels</code></li>
+<li><code>rspec_flake_classifier.signature</code></li>
+</ul>
+<h3 id="usage-6">CircleCI</h3>
+<p>Generate JUnit XML and store the results directory:</p>
+<pre><code class="language-yaml">version: 2.1
+
+jobs:
+  test:
+    docker:
+      - image: cimg/ruby:3.3
+    steps:
+      - checkout
+      - run: bundle install
+      - run:
+          name: Run RSpec
+          command: |
+            bundle exec rspec \
+              --require rspec/flake/classifier/formatter \
+              --format progress \
+              --format RSpec::FlakeClassifier::JUnitFormatter \
+              --out test-results/rspec/rspec.xml
+      - store_test_results:
+          path: test-results
+</code></pre>
+<h3 id="usage-7">CLI</h3>
+<p>Investigate a failed example:</p>
+<pre><code class="language-bash">rspec-flake investigate 'spec/models/user_spec.rb[1:2]' --seed 1234 --prior 'spec/models/user_spec.rb[1:1]'
+</code></pre>
+<p>Classify a message or existing store records:</p>
+<pre><code class="language-bash">rspec-flake classify &quot;Net::HTTP timed out&quot; --json
+rspec-flake classify --from-store --store .rspec_flake_store --json
+</code></pre>
+<p>Export features, rank files, train weights, and evaluate results:</p>
+<pre><code class="language-bash">rspec-flake features spec/models/user_spec.rb --json
+rspec-flake predict spec/models/user_spec.rb spec/system/search_spec.rb --json
+rspec-flake train tmp/flake_features.jsonl --out tmp/flake_weights.json --json
+rspec-flake evaluate --predictions tmp/predictions.json --ground-truth tmp/ground_truth.json --json
+</code></pre>
+<p>Run sensitivity checks or summarize the store:</p>
+<pre><code class="language-bash">rspec-flake sensitivity 'spec/models/user_spec.rb[1:2]' --factor network --json
+rspec-flake report --store .rspec_flake_store --json
+</code></pre>
+<h3 id="usage-8">Labels</h3>
+<p>Labels are multi-value and confidence-scored. A single failure can receive more
+than one label.</p>
+<p>Common labels include:</p>
+<ul>
+<li><code>test_order_dependency</code></li>
+<li><code>async_wait</code></li>
+<li><code>concurrency</code></li>
+<li><code>resource_leak</code></li>
+<li><code>network</code></li>
+<li><code>time</code></li>
+<li><code>io</code></li>
+<li><code>randomness</code></li>
+<li><code>floating_point</code></li>
+<li><code>unordered_collections</code></li>
+<li><code>infrastructure</code></li>
+<li><code>suspected_flaky_deflaker</code></li>
+<li><code>known_flaky</code></li>
+</ul>
+  </article>
+</main>
+<footer>
+  <a href="https://rubygems.org/gems/rspec-flake-classifier">RubyGems</a>
+  <a href="https://github.com/ydah/rspec-flake-classifier#readme">README</a>
+  <a href="https://github.com/ydah/rspec-flake-classifier/issues">Issues</a>
+</footer>
+</body>
+</html>

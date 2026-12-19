@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Classify intermittent test failures | rspec-flake-classifier</title>
+  <meta name="description" content="Detect, record, and classify flaky RSpec failures with normalized signatures, isolated reruns, and CI-friendly reports.">
+  <link rel="icon" href="./gem.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header>
+  <nav aria-label="Project">
+    <a class="brand" href="./"><img src="./gem.svg" width="36" height="36" alt="">rspec-flake-classifier</a>
+    <a href="./reference/">Reference Guide</a><a href="https://github.com/ydah/rspec-flake-classifier">GitHub <span aria-hidden="true">↗</span></a>
+  </nav>
+</header>
+<main>
+  <div class="intro">
+    <h1>Classify intermittent test failures</h1>
+    <p>Detect, record, and classify flaky RSpec failures with normalized signatures, isolated reruns, and CI-friendly reports.</p>
+    <div class="actions">
+      <a class="primary" href="#start">Get started <span aria-hidden="true">→</span></a>
+      <a href="./reference/">Reference Guide</a>
+    </div>
+  </div>
+  <div class="start" id="start">
+    <section>
+      <h2>Quick start</h2>
+      <p>Install from RubyGems with Ruby ≥ 3.2.0.</p>
+      <pre><code>gem install rspec-flake-classifier</code></pre>
+      <a href="https://github.com/ydah/rspec-flake-classifier#installation">Installation on GitHub</a>
+      <a href="https://rubygems.org/gems/rspec-flake-classifier">Releases on RubyGems</a>
+    </section>
+    <section class="example">
+      <h2>Example <small>Ruby</small></h2>
+      <pre tabindex="0"><code>require "rspec/flake/classifier"
+
+RSpec.configure do |config|
+  RSpec::FlakeClassifier.configure(config) do |flake|
+    flake.store = ".rspec_flake_store"
+    flake.auto_rerun = false
+    flake.deflaker = true
+    flake.run_sensitivity = false
+  end
+end</code></pre>
+      <a href="https://github.com/ydah/rspec-flake-classifier#usage">View example on main <span aria-hidden="true">↗</span></a>
+    </section>
+  </div>
+</main>
+<footer>
+  <a href="https://rubygems.org/gems/rspec-flake-classifier">RubyGems</a>
+  <a href="https://github.com/ydah/rspec-flake-classifier#readme">README</a>
+  <a href="https://github.com/ydah/rspec-flake-classifier/issues">Issues</a>
+</footer>
+</body>
+</html>
