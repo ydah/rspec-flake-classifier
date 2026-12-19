@@ -1,8 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" width="80" height="80">
-  <title>rspec-flake-classifier</title>
-  <path fill="#5821a6" d="M22 4h36l19 23-6 33-31 18L9 60 3 27Z"/>
-  <path fill="#5b3bd8" d="M3 27 22 4h36l19 23-37-12Z"/>
-  <path fill="#54187b" d="M9 60 3 27l15 28 22 23Z"/>
-  <path fill="#5b29d1" d="m71 60 6-33-15 28-22 23Z"/>
-  <path d="M20 41h10l6-17 8 32 6-15h10" fill="none" stroke="white" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" stroke-linecap="round" stroke-linejoin="round">
+  <title>rspec-flake-classifier — A snowflake split into test outcomes</title>
+  <g transform="rotate(0 50 50)"><path stroke="#249CCD" stroke-width="6" fill="none" d="M50 50V8M38 17 50 29 62 17"/></g>
+  <g transform="rotate(60 50 50)"><path stroke="#2195CC" stroke-width="6" fill="none" d="M50 50V8M38 17 50 29 62 17"/></g>
+  <g transform="rotate(120 50 50)"><path stroke="#5E57DA" stroke-width="6" fill="none" d="M50 50V8M38 17 50 29 62 17"/></g>
+  <g transform="rotate(180 50 50)"><path stroke="#6654C5" stroke-width="6" fill="none" d="M50 50V8M38 17 50 29 62 17"/></g>
+  <g transform="rotate(240 50 50)"><path stroke="#EF6F63" stroke-width="6" fill="none" d="M50 50V8M38 17 50 29 62 17"/></g>
+  <g transform="rotate(300 50 50)"><path stroke="#F59143" stroke-width="6" fill="none" d="M50 50V8M38 17 50 29 62 17"/></g>
+  <ellipse fill="#24365E" cx="50" cy="50" rx="13" ry="13"/>
+  <ellipse fill="#FFFFFF" cx="50" cy="50" rx="6" ry="6"/>
 </svg>
